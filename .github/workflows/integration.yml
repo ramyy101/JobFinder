@@ -90,7 +90,7 @@ jobs:
               page.get_by_placeholder('Confirm password').fill(password)
               if company:page.locator('select').select_option(label='Company')
               click('Create account')
-              page.get_by_text('Sign out').wait_for()
+              page.get_by_role('button',name='Sign out',exact=True).wait_for()
            try:
               register(True)
               name='Programmer '+secrets.token_hex(4)
@@ -99,6 +99,7 @@ jobs:
               click('Post job')
               page.get_by_text(name).wait_for()
               click('Sign out')
+              page.get_by_text('Register',exact=True).wait_for()
               register(False)
               page.locator('article').filter(has_text=name).get_by_text('Apply').click()
               page.locator('article').filter(has_text='Pending').filter(has_text=name).wait_for()
