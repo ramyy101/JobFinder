@@ -1,4 +1,4 @@
-import {Component,inject} from '@angular/core';
+import {Component,inject,provideZoneChangeDetection} from '@angular/core';
 import {bootstrapApplication} from '@angular/platform-browser';
 import {HttpClient,provideHttpClient} from '@angular/common/http';
 import {firstValueFrom} from 'rxjs';
@@ -48,4 +48,4 @@ class Jobs {
    if(this.token)this.applications=await this.request('GET',this.role==='User'?'mine':'applicants')??[];
  }
 }
-bootstrapApplication(Jobs,{providers:[provideHttpClient()]});
+bootstrapApplication(Jobs,{providers:[provideZoneChangeDetection(),provideHttpClient()]});
