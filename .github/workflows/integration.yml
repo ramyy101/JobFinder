@@ -1,0 +1,63 @@
+name: Integration tests
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/integration.yml']
+permissions:
+  contents: read
+jobs:
+  sqlserver:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: SQL Server integration
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:ASPNETCORE_ENVIRONMENT = 'Development'
+          sqllocaldb start MSSQLLocalDB
+          dotnet tool install dotnet-ef --version 8.0.15 --tool-path "$env:RUNNER_TEMP/eftool"
+          if ($LASTEXITCODE) { throw 'EF installation failed' }
+          $env:ConnectionStrings__Jobs = 'Server=(localdb)\MSSQLLocalDB;Integrated Security=true;Database=JobFinderTest;TrustServerCertificate=true'
+          $env:JWT_KEY = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+          & "$env:RUNNER_TEMP/eftool/dotnet-ef.exe" database update --project Api
+          if ($LASTEXITCODE) { throw 'Migration failed' }
+          dotnet publish Api -c Release -o "$env:RUNNER_TEMP/published"
+          if ($LASTEXITCODE) { throw 'Publish failed' }
+          $api=Start-Process dotnet -ArgumentList "$env:RUNNER_TEMP/published/Api.dll --urls http://localhost:5010" -PassThru
+          try {
+            curl.exe -fsS --retry 18 --retry-connrefused --retry-delay 1 http://localhost:5010/swagger/v1/swagger.json -o swagger.json
+            if ($LASTEXITCODE) { throw 'Swagger not available' }
+            python checks.py
+            if ($LASTEXITCODE) { throw 'REST checks failed' }
+            $iis=Start-Process "$env:ProgramFiles\IIS Express\iisexpress.exe" -ArgumentList "/path:$PWD\Soap /port:5020" -PassThru
+            curl.exe -fsS --retry 15 --retry-connrefused --retry-delay 1 'http://localhost:5020/JobService.asmx?WSDL' -o soap.xml
+            if ($LASTEXITCODE) { throw 'ASMX endpoint unavailable' }
+            [xml]$wsdl=Get-Content -Raw soap.xml
+            if (!$wsdl.definitions) { throw 'Missing WSDL' }
+            @'
+          from checks import account
+          import json,urllib.request,xml.etree.ElementTree as ET
+          token=account("Company")
+          def soap(method,fields):
+              body=f'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><{method} xmlns="urn:jobfinder"><token>{token}</token>{fields}</{method}></s:Body></s:Envelope>'
+              req=urllib.request.Request('http://localhost:5020/JobService.asmx',data=body.encode(),headers={'Content-Type':'text/xml; charset=utf-8','SOAPAction':'"urn:jobfinder/'+method+'"'})
+              return ET.fromstring(urllib.request.urlopen(req,timeout=20).read()).find('.//{urn:jobfinder}'+method+'Result').text
+          fields='<title>Analyst</title><description>Demo</description>'
+          i=json.loads(soap('AddJob',fields))['id']
+          key=f'<id>{i}</id>'
+          assert json.loads(soap('UpdateJob',key+fields.replace('Analyst','Developer')))['title']=='Developer'
+          soap('DeleteJob',key)
+          print('ASMX add, update and delete passed')
+          '@ | python -
+            if ($LASTEXITCODE) { throw 'SOAP failed' }
+          } finally {
+            Stop-Process -Id $api.Id -ErrorAction SilentlyContinue
+            if ($iis) { Stop-Process -Id $iis.Id -ErrorAction SilentlyContinue }
+          }
