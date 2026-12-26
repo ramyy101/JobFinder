@@ -1,4 +1,4 @@
-import {Component,inject,provideZoneChangeDetection} from '@angular/core';
+import {Component,inject,ChangeDetectorRef} from '@angular/core';
 import {bootstrapApplication} from '@angular/platform-browser';
 import {HttpClient,provideHttpClient} from '@angular/common/http';
 import {firstValueFrom} from 'rxjs';
@@ -26,26 +26,29 @@ import {firstValueFrom} from 'rxjs';
 @if(token && role==='User'){<button (click)="change('POST','jobs/'+j.id+'/apply')">Apply</button>}
 </article>}`})
 class Jobs {
+ private readonly view=inject(ChangeDetectorRef);
  http=inject(HttpClient);
  jobs:any[]=[]; applications:any[]=[]; role='User'; token=''; message=''; register=false; confirm='';
  constructor(){this.refresh()}
  async request(method:string,path:string,body?:unknown){
    try{return await firstValueFrom(this.http.request<any>(method,'/api/'+path,{body,headers:{Authorization:'Bearer '+this.token}}))}
-   catch(e:any){this.message=typeof e.error==='string'?e.error:'Request failed ('+e.status+'). Check your details or sign in again.';return undefined}
+   catch(e:any){this.message=typeof e.error==='string'?e.error:'Request failed ('+e.status+'). Check your details or sign in again.';this.view.markForCheck();return undefined}
  }
  async auth(email:string,password:string){
    const data={email,password,confirmPassword:this.confirm,role:this.role};
    if(this.register && await this.request('POST','register',data)===undefined)return;
    const user=await this.request('POST','login',data);
-   if(user){this.token=user.token;this.role=user.role;this.message='';this.refresh()}
+   if(user){this.token=user.token;this.role=user.role;this.message='';this.view.markForCheck();await this.refresh()}
  }
  logout(){location.reload()}
  async change(method:string,path:string,body?:unknown){
-   if(await this.request(method,path,body)!==undefined){this.message='Saved';this.refresh()}
+   if(await this.request(method,path,body)!==undefined){this.message='Saved';this.view.markForCheck();await this.refresh()}
  }
  async refresh(){
    this.jobs=await this.request('GET','jobs')??[];
+   this.view.markForCheck();
    if(this.token)this.applications=await this.request('GET',this.role==='User'?'mine':'applicants')??[];
+   this.view.markForCheck();
  }
 }
-bootstrapApplication(Jobs,{providers:[provideZoneChangeDetection(),provideHttpClient()]});
+bootstrapApplication(Jobs,{providers:[provideHttpClient()]});
