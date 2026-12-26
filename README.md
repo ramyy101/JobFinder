@@ -1,1 +1,20 @@
-# JobFinder
+# Job Finder
+
+Angular client, .NET 8 minimal API, SQL Server persistence, and an ASMX adapter for job mutations.
+
+## Development
+
+In Api set ConnectionStrings__Jobs to a dedicated SQL Server connection, JWT_KEY to a random secret of at least 32 bytes, and ASPNETCORE_ENVIRONMENT to Development. Keep secrets outside the repository. With .NET 8 and dotnet-ef 8 run:
+
+```
+dotnet ef database update
+dotnet run --urls http://localhost:5010
+```
+
+Open http://localhost:5010/swagger. In Web use Node 24, run `npm ci`, `npm run build` and `npm start`. The local proxy forwards /api to port 5010. Sign in separately as a Company to post a vacancy and as a User to apply. The JWT stays in memory. Admin accounts require an operator to assign the role to an existing account in the database. Public registration cannot request Admin.
+
+Use `python checks.py` against a fresh, disposable local development database to check application ownership, duplicate handling and role restrictions.
+
+## IIS
+
+Install the .NET 8 Hosting Bundle, publish Api with `dotnet publish -c Release` and point an IIS site with a No Managed Code pool at the publish output. Configure the environment variables outside source control, HTTPS and same-origin routing for the Angular browser output. Host Soap separately as a .NET Framework 4.8 application with ASP.NET enabled. Set JobsUrl to the HTTPS REST jobs endpoint. Open JobService.asmx?WSDL. Supply the REST login JWT in the token element for AddJob, UpdateJob and DeleteJob. The REST service enforces the same company ownership checks for both clients.
