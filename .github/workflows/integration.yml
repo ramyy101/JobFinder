@@ -8,7 +8,7 @@ permissions:
 jobs:
   sqlserver:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,6 +16,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compile the Angular application
+        working-directory: Web
+        run: |
+          npm ci --no-fund --no-audit
+          npm run build
+          python -m pip install playwright
       - name: SQL Server integration
         shell: pwsh
         run: |
@@ -57,6 +66,49 @@ jobs:
           print('ASMX add, update and delete passed')
           '@ | python -
             if ($LASTEXITCODE) { throw 'SOAP failed' }
+            $ng=Start-Process node -ArgumentList 'node_modules/@angular/cli/bin/ng.js serve --proxy-config proxy.json' -WorkingDirectory "$PWD/Web" -PassThru
+            try {
+              curl.exe -fsS --retry 40 --retry-connrefused --retry-delay 1 http://localhost:4200/ -o client.html
+              if ($LASTEXITCODE) { throw 'Angular unavailable' }
+              @'
+          import secrets
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+           b=p.chromium.launch(channel='msedge',headless=True)
+           page=b.new_page()
+           page.set_default_timeout(15000)
+           page.on("pageerror", lambda e:print(str(e)[:200]))
+           page.on("response",lambda r:print(r.url,r.status) if '/api/' in r.url else None)
+           def click(label):
+              page.get_by_role('button',name=label,exact=True).click()
+           def register(company):
+              page.goto('http://localhost:4200/')
+              click('Register')
+              password=secrets.token_hex(10)
+              page.get_by_placeholder('Email').fill(secrets.token_hex(6)+'@example.invalid')
+              page.get_by_placeholder('Password',exact=True).fill(password)
+              page.get_by_placeholder('Confirm password').fill(password)
+              if company:page.locator('select').select_option(label='Company')
+              click('Create account')
+              page.get_by_text('Sign out').wait_for()
+           try:
+              register(True)
+              name='Programmer '+secrets.token_hex(4)
+              page.get_by_placeholder('Job title').fill(name)
+              page.get_by_placeholder('Description').fill('Temporary vacancy')
+              click('Post job')
+              page.get_by_text(name).wait_for()
+              click('Sign out')
+              register(False)
+              page.locator('article').filter(has_text=name).get_by_text('Apply').click()
+              page.locator('article').filter(has_text='Pending').filter(has_text=name).wait_for()
+              print('Employer registration, posting and user application passed')
+           except Exception as e:
+              print(str(e)[:500]);raise
+           finally:b.close()
+          '@ | python -
+              if ($LASTEXITCODE) { throw 'Browser checks failed' }
+            } finally { Stop-Process -Id $ng.Id -ErrorAction SilentlyContinue }
           } finally {
             Stop-Process -Id $api.Id -ErrorAction SilentlyContinue
             if ($iis) { Stop-Process -Id $iis.Id -ErrorAction SilentlyContinue }
