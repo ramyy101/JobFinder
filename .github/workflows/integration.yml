@@ -31,10 +31,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $env:ASPNETCORE_ENVIRONMENT = 'Development'
-          sqllocaldb start MSSQLLocalDB
+          sqllocaldb create JobFinderCI -s
+          if ($LASTEXITCODE) { throw 'Could not create a dedicated SQL Server LocalDB instance' }
           dotnet tool install dotnet-ef --version 8.0.15 --tool-path "$env:RUNNER_TEMP/eftool"
           if ($LASTEXITCODE) { throw 'EF installation failed' }
-          $env:ConnectionStrings__Jobs = 'Server=(localdb)\MSSQLLocalDB;Integrated Security=true;Database=JobFinderTest;TrustServerCertificate=true'
+          $env:ConnectionStrings__Jobs = 'Server=(localdb)\JobFinderCI;Integrated Security=true;Database=JobFinderTest;TrustServerCertificate=true'
           $env:JWT_KEY = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
           & "$env:RUNNER_TEMP/eftool/dotnet-ef.exe" database update --project Api
           if ($LASTEXITCODE) { throw 'Migration failed' }
