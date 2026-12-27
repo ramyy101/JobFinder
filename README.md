@@ -1,4 +1,8 @@
+[![Integration tests](https://github.com/ramyy101/JobFinder/actions/workflows/integration.yml/badge.svg)](https://github.com/ramyy101/JobFinder/actions/workflows/integration.yml)
+
 # Job Finder
+
+Job Finder is a web application where employers post jobs and candidates apply for them.
 
 Angular client, .NET 8 minimal API, SQL Server persistence, and an ASMX adapter for job mutations.
 
