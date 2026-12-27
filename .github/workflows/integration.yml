@@ -2,7 +2,7 @@ name: Integration tests
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/integration.yml']
+    paths: ['.github/workflows/integration.yml', 'Web/**', 'Api/**', 'Soap/**', 'checks.py']
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,7 @@ jobs:
         run: |
           npm ci --no-fund --no-audit
           npm run build
+          node --experimental-strip-types --test filters.test.mjs
           python -m pip install playwright
       - name: SQL Server integration
         shell: pwsh

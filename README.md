@@ -30,3 +30,7 @@ Install the .NET 8 Hosting Bundle, publish Api with `dotnet publish -c Release` 
 ## Listings
 
 Apply the JobDetails migration before launching the updated client. Listings support location, work style, employment type, level, pay, comma-separated skills and one requirement per line. Saved listing IDs stay in the current browser. Sign in as a user to submit an introduction and optional HTTPS portfolio link. The posting company and administrators can review applicants and update decisions.
+
+## Login safeguards
+
+The API permits 40 authentication requests per client IP per minute. Five failed logins for a normalized email trigger a one-minute cooldown. Counters are local to the running server. Configure trusted proxy forwarding and shared limits before scaling to multiple instances. Run the API tests on a fresh development instance to avoid consuming an existing rate limit.
