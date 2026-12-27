@@ -1,0 +1,64 @@
+<header><div class="wrap flex"><strong class="logo"><i>↗</i>Job<span>Finder</span></strong>
+<nav>@for(n of nav;track n){<button [class.active]="n===page" (click)="go(n)">{{n}} @if(n==='Saved'&&saved.length){<small>{{saved.length}}</small>}</button>}</nav>
+@if(token){<span class="user" [title]="email">{{email[0].toUpperCase()}}</span><button (click)="logout()">Sign out</button>}@else{<button (click)="open('Sign in')">Sign in</button><button class="primary" (click)="open('Register')">Join now</button>}
+</div></header>
+<main class="wrap">
+@if(!panel&&status){<p class="error" role="alert">{{status}}</p>}
+@if(page==='Applications'||page==='Applicants'){
+<div class="banner"><h1>{{employer?'Review applicants':'My applications'}}</h1><p>{{employer?'Review introductions and share your hiring decision.':'Track each submission and see employer decisions.'}}</p></div>
+<section class="stats">@for(s of ['Pending','Accepted','Rejected'];track s){<article><span>{{s}}</span><h2>{{count(s)}}</h2></article>}</section>
+@for(a of applications;track a.id){
+<article class="app"><div class="flex"><i class="mark">{{initials(label(a.jobId))}}</i><div class="grow"><h3>{{a.title}}</h3><p>{{label(a.jobId)}} {{employer?' · '+a.email:''}}</p></div><small [class]="a.status">{{a.status}}</small></div>
+@if(a.note){<p class="note">{{a.note}}</p>}
+@if(a.portfolio){<a [href]="a.portfolio" rel="noopener noreferrer" target="_blank">View portfolio ↗</a>}
+@if(employer){<div class="flex actions">@for(s of ['Accepted','Rejected','Pending'];track s){<button class="outline" [disabled]="busy||a.status===s" (click)="send('PUT','applications/'+a.id,{status:s})">{{s==='Accepted'?'Accept':s==='Rejected'?'Reject':'Return to pending'}}</button>}</div>}
+</article>
+}@empty{<article>There are no applications yet.</article>}
+}@else{
+<div class="banner">
+<svg viewBox="0 0 520 180" aria-hidden="true"><circle cx="350" cy="92" r="73" fill="#ffd299"/><path d="M0 180 Q145 0 312 112T600 31V190H0" fill="#328980"/><path d="M100 180L255 58 385 180M330 180L435 91 540 180" fill="#8dd9ba"/><path d="M255 58L385 180H290Z M435 91L540 180H460Z" fill="#4fae98"/><path d="M139 170Q320 120 530 144V190H110" fill="#154e54"/><path d="M130 58l15 6 11-15m28-20 10 6 11-13" fill="none" stroke="#fff" stroke-width="3"/></svg>
+<h1>{{employer?'Manage your openings':page==='Saved'?'Saved jobs':'Find your next role'}}</h1>
+<p>{{employer?'Create listings and review your hiring pipeline.':page==='Saved'?'Your shortlist on this device.':'Explore opportunities by skill, location and work style.'}}</p>
+@if(employer){<button class="light" (click)="open('Publish job')">＋ Post a job</button>}
+</div>
+<div class="filters"><label>⌕ <input aria-label="Search" placeholder="Job title, company or skill" [value]="query" (input)="query=$any($event.target).value;choose()"></label>
+<select aria-label="Location" [value]="location" (change)="location=$any($event.target).value;choose()"><option value="">All locations</option>@for(x of options('location');track x){<option>{{x}}</option>}</select>
+<select aria-label="Work style" [value]="mode" (change)="mode=$any($event.target).value;choose()"><option value="">Work style</option>@for(x of options('mode');track x){<option>{{x}}</option>}</select>
+<select aria-label="Experience" [value]="level" (change)="level=$any($event.target).value;choose()"><option value="">Experience</option>@for(x of options('level');track x){<option>{{x}}</option>}</select>
+<button (click)="reset()">Reset</button></div>
+<div class="split">
+<div><div class="flex heading"><h3>{{filtered.length}} {{filtered.length===1?'opening':'openings'}}</h3><span>Newest first ↓</span></div>
+@for(j of filtered;track j.id){
+<button class="listing" [class.chosen]="selected?.id===j.id" (click)="selected=j">
+<div class="flex"><i class="mark">{{initials(j.company)}}</i><div class="grow"><h3>{{j.title}}</h3><p>{{j.company}} {{j.location?' · '+j.location:''}}</p></div><span>{{saved.includes(j.id)?'★':'›'}}</span></div>
+<div class="tags">@for(x of [j.mode,j.employment,j.level];track $index){@if(x){<small>{{x}}</small>}}</div>
+</button>
+}@empty{<article>{{loading?'Loading openings…':'No matches. Change the filters or check back later.'}}</article>}</div>
+@if(selected;as j){
+<article class="detail">
+<div class="flex"><i class="mark">{{initials(j.company)}}</i><div class="grow"><h2>{{j.title}}</h2><p>{{j.company}} {{j.location?' · '+j.location:''}}</p></div></div>
+<div class="facts">@for(x of [j.mode,j.employment,j.level];track $index){@if(x){<span>{{x}}</span>}}</div>
+@if(j.salary){<b class="salary">{{j.salary}}</b>}
+<div class="actions flex">
+@if(employer){<button class="primary" (click)="open('Publish job',j)">Edit listing</button><button class="outline" (click)="open('Close job')">Close job</button>}
+@else{<button class="primary" [disabled]="!!applied(j.id)" (click)="open(token?'Apply':'Sign in')">{{applied(j.id)?'Applied':token?'Apply now ↗':'Sign in to apply'}}</button>
+<button class="outline" (click)="save(j.id)">{{saved.includes(j.id)?'★ Saved':'☆ Save job'}}</button>}
+</div>
+<h3>About the role</h3><p class="copy">{{j.description}}</p>
+@if(j.requirements){<h3>What you’ll bring</h3><ul>@for(item of j.requirements.split('\n');track $index){<li>{{item}}</li>}</ul>}
+@if(j.skills){<h3>Skills</h3><div class="tags">@for(skill of j.skills.split(',');track $index){<small>{{skill.trim()}}</small>}</div>}
+</article>}
+</div>}
+</main>
+@if(panel){<div class="shade"><form #f (submit)="$event.preventDefault();submit(f)" role="dialog" aria-modal="true">
+<div class="flex"><h2 class="grow">{{panel==='Apply'?'Apply for '+selected?.title:draft?'Edit job':panel}}</h2><button type="button" aria-label="Dismiss" (click)="open('')" [disabled]="busy">✕</button></div>
+@if(panel==='Apply'){<p>{{selected?.company}} · {{selected?.location}}</p><p>Applying as {{email}}</p><label>Introduction<textarea name="note" maxlength="1500" required rows="5" placeholder="Tell the team about your relevant experience"></textarea></label><label>Portfolio (optional)<input type="url" pattern="https://.+" name="portfolio" maxlength="300" placeholder="https://"></label>}
+@else if(panel==='Publish job'){
+@for(key of keys;track key){<label>{{key}}<input [name]="key" [value]="draft?.[key]||''" [required]="key==='title'||key==='company'||key==='location'"></label>}
+<label>Description<textarea name="description" [value]="draft?.description||''" required></textarea></label><label>Requirements (one per line)<textarea name="requirements" [value]="draft?.requirements||''"></textarea></label>}
+@else if(panel==='Close job'){<p>Deleting this listing removes its applications permanently.</p><button type="button" class="outline" (click)="send('DELETE','jobs/'+selected?.id,null)">Delete listing</button>}
+@else{<label>Email<input type="email" name="email" required></label><label>Password<input type="password" name="password" minlength="8" required></label>
+@if(panel==='Register'){<label>Confirm password<input type="password" name="confirmPassword" minlength="8" required></label><label>Account type<select name="role"><option>User</option><option>Company</option></select></label>}}
+@if(status){<p class="error">{{status}}</p>}
+@if(panel!=='Close job'){<button type="submit" class="primary" [disabled]="busy">{{panel==='Apply'?'Submit application':draft?'Save changes':panel}}</button>}
+</form></div>}

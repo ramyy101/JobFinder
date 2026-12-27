@@ -59,6 +59,8 @@ namespace Api.Migrations
                     b.Property<int>("JobId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Portfolio").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Note").HasColumnType("nvarchar(max)");
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -84,6 +86,14 @@ namespace Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Requirements").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Skills").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Salary").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Employment").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Level").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Mode").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Location").HasColumnType("nvarchar(max)");
+                    b.Property<string>("Company").HasColumnType("nvarchar(max)");
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
