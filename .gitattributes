@@ -1,0 +1,5 @@
+# GitHub language statistics only. These rules do not change source files or diffs.
+
+# EF Core model metadata. Keep migration operations and API code in the breakdown.
+Api/Migrations/*.Designer.cs -linguist-detectable
+Api/Migrations/*ModelSnapshot.cs -linguist-detectable
